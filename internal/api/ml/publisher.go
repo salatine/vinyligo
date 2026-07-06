@@ -14,7 +14,7 @@ var MeasuresByFormat = map[string]Measures{
 	"Compacto Vinil":  {22.0, 4.0, 22.0, 200.0},
 	"CD":              {16.0, 2.0, 14.0, 100.0},
 	"DVD":             {19.0, 1.5, 13.5, 100.0},
-	"Fita K7 Cassete": {11.0, 2.0, 7.0, 60.0},
+	"Fita K7 Cassete": {10.0, 5.0, 16.0, 500.0},
 	"LD LaserDisc":    {32.0, 5.0, 32.0, 600.0},
 }
 
