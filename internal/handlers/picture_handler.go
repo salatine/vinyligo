@@ -2,35 +2,75 @@ package handlers
 
 import (
 	"bytes"
-	"encoding/base64"
-	"encoding/json"
+	"context"
 	"fmt"
 	"image/jpeg"
-	"io"
-	"mime/multipart"
-	"net/http"
+	"net/url"
+	"path"
+	"strings"
+	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/disintegration/imaging"
 )
 
 const (
-	imgbbURL    = "https://api.imgbb.com/1/upload"
 	maxWidth    = 800
 	jpegQuality = 50
 )
 
 type PictureHandler struct {
-	apiKey string
+	client    *s3.Client
+	bucket    string
+	publicURL string
 }
 
-func NewPictureHandler(apiKey string) *PictureHandler {
-	return &PictureHandler{apiKey: apiKey}
+func NewPictureHandler(
+	accountID string,
+	accessKeyID string,
+	secretAccessKey string,
+	bucket string,
+	publicURL string,
+) (*PictureHandler, error) {
+
+	cfg, err := config.LoadDefaultConfig(
+		context.Background(),
+		config.WithCredentialsProvider(
+			credentials.NewStaticCredentialsProvider(
+				accessKeyID,
+				secretAccessKey,
+				"",
+			),
+		),
+		config.WithRegion("auto"),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load R2 config: %w", err)
+	}
+
+	client := s3.NewFromConfig(cfg, func(options *s3.Options) {
+		options.BaseEndpoint = aws.String(
+			fmt.Sprintf(
+				"https://%s.r2.cloudflarestorage.com",
+				accountID,
+			),
+		)
+	})
+
+	return &PictureHandler{
+		client:    client,
+		bucket:    bucket,
+		publicURL: strings.TrimRight(publicURL, "/"),
+	}, nil
 }
 
 func (h *PictureHandler) UploadPicture(picturePath string) (string, error) {
 	img, err := imaging.Open(picturePath, imaging.AutoOrientation(true))
 	if err != nil {
-		return "", err
+		return "", fmt.Errorf("failed to open image: %w", err)
 	}
 
 	if img.Bounds().Dx() > maxWidth {
@@ -38,37 +78,71 @@ func (h *PictureHandler) UploadPicture(picturePath string) (string, error) {
 	}
 
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: jpegQuality}); err != nil {
-		return "", err
+
+	if err := jpeg.Encode(
+		&buf,
+		img,
+		&jpeg.Options{
+			Quality: jpegQuality,
+		},
+	); err != nil {
+		return "", fmt.Errorf("failed to encode image: %w", err)
 	}
 
-	b64 := base64.StdEncoding.EncodeToString(buf.Bytes())
+	key := fmt.Sprintf(
+		"products/%d.jpg",
+		time.Now().UnixNano(),
+	)
 
-	var body bytes.Buffer
-	w := multipart.NewWriter(&body)
-	w.WriteField("key", h.apiKey)
-	w.WriteField("image", b64)
-	w.Close()
+	contentType := "image/jpeg"
 
-	resp, err := http.Post(imgbbURL, w.FormDataContentType(), &body)
+	_, err = h.client.PutObject(
+		context.Background(),
+		&s3.PutObjectInput{
+			Bucket:      aws.String(h.bucket),
+			Key:         aws.String(key),
+			Body:        bytes.NewReader(buf.Bytes()),
+			ContentType: aws.String(contentType),
+		},
+	)
 	if err != nil {
-		return "", err
-	}
-	defer resp.Body.Close()
-
-	respBody, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode != 200 {
-		return "", fmt.Errorf("imgbb error %d: %s", resp.StatusCode, string(respBody))
+		return "", fmt.Errorf("failed to upload image to R2: %w", err)
 	}
 
-	var result struct {
-		Data struct {
-			URL string `json:"url"`
-		} `json:"data"`
-	}
-	if err := json.Unmarshal(respBody, &result); err != nil {
-		return "", err
+	imageURL := fmt.Sprintf(
+		"%s/%s",
+		h.publicURL,
+		key,
+	)
+
+	return imageURL, nil
+}
+
+func (h *PictureHandler) DeletePicture(imageURL string) error {
+	u, err := url.Parse(imageURL)
+	if err != nil {
+		return fmt.Errorf("failed to parse image URL: %w", err)
 	}
 
-	return result.Data.URL, nil
+	key := strings.TrimPrefix(
+		path.Clean(u.Path),
+		"/",
+	)
+
+	if key == "" {
+		return fmt.Errorf("invalid image URL: empty object key")
+	}
+
+	_, err = h.client.DeleteObject(
+		context.Background(),
+		&s3.DeleteObjectInput{
+			Bucket: aws.String(h.bucket),
+			Key:    aws.String(key),
+		},
+	)
+	if err != nil {
+		return fmt.Errorf("failed to delete image from R2: %w", err)
+	}
+
+	return nil
 }

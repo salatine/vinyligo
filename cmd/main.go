@@ -42,7 +42,17 @@ func main() {
 
 	input := handlers.NewInputHandler()
 
-	pictureHandler := handlers.NewPictureHandler(config.AppConfig.Imgbb.ApiKey)
+	pictureHandler, err := handlers.NewPictureHandler(
+		config.AppConfig.R2.AccountID,
+		config.AppConfig.R2.AccessKeyID,
+		config.AppConfig.R2.SecretAccessKey,
+		config.AppConfig.R2.Bucket,
+		config.AppConfig.R2.PublicURL,
+	)
+
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	discogsHandler := handlers.NewDiscogsHandler(config.AppConfig.Discogs.Token, input)
 

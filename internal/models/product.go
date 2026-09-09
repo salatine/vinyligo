@@ -121,7 +121,7 @@ func (p *Product) Title(editFunc func(string) string) string {
 		return *p.TitleOverride
 	}
 	album := p.Album
-	if album == p.Artist && p.ReleaseYear != nil {
+	if (album == p.Artist || album == "") && p.ReleaseYear != nil {
 		album = strconv.Itoa(*p.ReleaseYear)
 	}
 

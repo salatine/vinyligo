@@ -1,4 +1,5 @@
 config.json
+*.bkp
 credentials.json
 token.json
 ml_token.json

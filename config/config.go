@@ -30,24 +30,28 @@ type MercadoLivreConfig struct {
 	RefreshToken string `json:"refresh_token"`
 }
 
-type ImgbbConfig struct {
-	ApiKey string `json:"api_key"`
+type R2Config struct {
+	AccountID       string `json:"account_id"`
+	AccessKeyID     string `json:"access_key_id"`
+	SecretAccessKey string `json:"secret_access_key"`
+	Bucket          string `json:"bucket"`
+	PublicURL       string `json:"public_url"`
 }
 
 type Config struct {
-	PicturesPath           string `json:"pictures_path"`
-	ResumeDirectoryPath    string `json:"resume_directory_path"`
-	JsonDirectoryPath      string `json:"json_directory_path"`
-	Message                string `json:"message"`
-	Sender                 string `json:"sender"`
-	Receivers              []string `json:"receivers"`
-	GoogleCredentialsPath  string `json:"google_credentials_path"`
+	PicturesPath          string   `json:"pictures_path"`
+	ResumeDirectoryPath   string   `json:"resume_directory_path"`
+	JsonDirectoryPath     string   `json:"json_directory_path"`
+	Message               string   `json:"message"`
+	Sender                string   `json:"sender"`
+	Receivers             []string `json:"receivers"`
+	GoogleCredentialsPath string   `json:"google_credentials_path"`
 
 	Discogs      DiscogsConfig      `json:"discogs"`
 	Gmail        GmailConfig        `json:"gmail"`
 	Shopify      ShopifyConfig      `json:"shopify"`
 	MercadoLivre MercadoLivreConfig `json:"mercadolivre"`
-	Imgbb        ImgbbConfig        `json:"imgbb"`
+	R2           R2Config           `json:"r2"`
 }
 
 var AppConfig *Config
