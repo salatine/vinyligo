@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"sync"
 )
 
 const MLCharacterLimit = 60
@@ -38,9 +39,13 @@ type Product struct {
 	DescriptionOverride *string
 
 	pictureURLs []string
+	pictureMu   sync.Mutex
 }
 
 func (p *Product) GetPictureURLs(uploader func(string) (string, error)) ([]string, error) {
+	p.pictureMu.Lock()
+	defer p.pictureMu.Unlock()
+
 	if p.pictureURLs != nil {
 		return p.pictureURLs, nil
 	}
@@ -60,12 +65,20 @@ func (p *Product) GetPictureURLs(uploader func(string) (string, error)) ([]strin
 	}
 
 	urls := make([]string, len(p.Pictures))
+	var firstErr error
 	for range p.Pictures {
 		r := <-ch
 		if r.err != nil {
-			return nil, fmt.Errorf("foto %d: %w", r.index+1, r.err)
+			if firstErr == nil {
+				firstErr = fmt.Errorf("foto %d: %w", r.index+1, r.err)
+			}
+			continue
 		}
 		urls[r.index] = r.url
+	}
+
+	if firstErr != nil {
+		return nil, firstErr
 	}
 
 	p.pictureURLs = urls
