@@ -528,11 +528,12 @@ func getGenres(input *handlers.InputHandler, suggestion *models.ProductSuggestio
 func getPictures(input *handlers.InputHandler, format string, isNew bool) []string {
 	var pictures []string
 
+	if format == "Lp Vinil" && !isNew && len(pictures) > 1 {
+		pictures = append([]string{pictures[len(pictures)-1]}, pictures[:len(pictures)-1]...)
+	}
+
 	if runtime.GOOS == "windows" {
 		pictures = getPicturesWindows()
-		if format == "Lp Vinil" && !isNew && len(pictures) > 1 {
-			pictures = append([]string{pictures[len(pictures)-1]}, pictures[:len(pictures)-1]...)
-		}
 	} else {
 		pictures = getPicturesLinux(input)
 	}
